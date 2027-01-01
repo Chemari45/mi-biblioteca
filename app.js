@@ -2,7 +2,7 @@
 const P='miBiblioteca:';
 const $=s=>document.querySelector(s);
 function leer(k,d){try{const v=localStorage.getItem(P+k);return v===null?d:JSON.parse(v)}catch(e){return d}}
-function guardar(k,v){localStorage.setItem(P+k,JSON.stringify(v))}
+function guardar(k,v){localStorage.setItem(P+k,JSON.stringify(v));if(k!=='geminiClave'&&window.SyncApp)SyncApp.changed()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let libros=leer('libros',[]);
 let vista='libros';
@@ -263,7 +263,9 @@ function vistaAjustes(){
     <p class="hint">Exporta tu biblioteca a un archivo. Si cambias de móvil, lo importas y sigues igual. La clave de Gemini NO va en la copia.</p>
     <button class="grande" id="aj-exportar">Exportar copia</button>
     <label class="campo">Importar copia<input id="aj-importar" type="file" accept=".json,application/json"></label>
-  </div>`;
+  </div>
+  <div class="card" id="sync-box"></div>`;
+  if(window.SyncApp)SyncApp.draw();
   $('#aj-guardar-clave').onclick=()=>{guardar('geminiClave',$('#aj-clave').value.trim());alert('Clave guardada solo en este dispositivo.')};
   $('#aj-exportar').onclick=()=>{
     const blob=new Blob([JSON.stringify({libros},null,2)],{type:'application/json'});
@@ -365,5 +367,6 @@ $('#update-btn').onclick=async()=>{
   }
   location.reload();
 };
+window.__biblioRefresh=()=>{libros=leer('libros',[]);orden=leer('orden','titulo');render()};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
