@@ -69,7 +69,7 @@ function filtrar(lista){
 
 function tarjetaLibro(b,enLecturas){
   const estrellas=[1,2,3,4,5].map(n=>`<button data-nota="${n}" data-id="${b.id}" class="${b.nota>=n?'on':''}" aria-label="${n} estrellas">★</button>`).join('');
-  return `<article class="card"><div class="libro">
+  return `<article class="card" id="libro-${b.id}"><div class="libro">
     ${b.portada?`<img class="portada" src="${b.portada}" alt="Portada de ${esc(b.titulo)}">`:`<div class="portada sin-portada">📕</div>`}
     <div style="flex:1;min-width:0">
       <h3>${esc(b.titulo)}</h3>
@@ -103,23 +103,56 @@ function listaHTML(lista,enLecturas){
 }
 
 function controlesHTML(){
-  return `<div class="card">
-    <label class="campo">Buscar<input id="buscar" type="search" placeholder="Título, autor o género" value="${esc(busqueda)}"></label>
-    <div class="fila" role="group" aria-label="Ordenar por">
-      <button class="chip ${orden==='titulo'?'on':''}" data-orden="titulo">Por título (A-Z)</button>
-      <button class="chip ${orden==='autor'?'on':''}" data-orden="autor">Por autor</button>
-      <button class="chip ${orden==='genero'?'on':''}" data-orden="genero">Por género</button>
-    </div>
+  return `<div class="buscador"><span class="lupa">🔍</span>
+    <input id="buscar" type="search" placeholder="Buscar por título, autor o género..." value="${esc(busqueda)}" aria-label="Buscar por título, autor o género">
+    <button class="ajustes-orden" id="btn-orden" aria-label="Ordenar">🎚️</button>
+  </div>
+  <div class="fila orden-fila" role="group" aria-label="Ordenar por">
+    <button class="chip ${orden==='titulo'?'on':''}" data-orden="titulo">Por título (A-Z)</button>
+    <button class="chip ${orden==='autor'?'on':''}" data-orden="autor">Por autor</button>
+    <button class="chip ${orden==='genero'?'on':''}" data-orden="genero">Por género</button>
   </div>`;
+}
+
+const COLORES_LOMO=['#1e6b4a','#c98a1b','#7a2e3a','#26355e','#b6542a','#1f6f6b','#e8dfc8','#33402e','#5b3a6e','#8c2b2b','#24507a','#6b7c2a'];
+function colorLomo(b){
+  let h=0;const t=String(b.titulo||'');
+  for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;
+  return COLORES_LOMO[h%COLORES_LOMO.length];
+}
+function statsHTML(){
+  const leyendo=libros.filter(b=>b.estado==='leyendo'&&!b.leido).length;
+  const leidos=libros.filter(b=>b.leido).length;
+  return `<div class="stats">
+    <div class="stat"><span class="ico">📚</span><div class="num">${libros.length}</div><div class="que">Libros</div></div>
+    <div class="stat"><span class="ico">📖</span><div class="num">${leyendo}</div><div class="que">Leyendo</div></div>
+    <div class="stat"><span class="ico">✅</span><div class="num">${leidos}</div><div class="que">Leídos</div></div>
+  </div>`;
+}
+function estanteriaHTML(lista){
+  if(!lista.length)return '';
+  let html='<h2 class="seccion">📚 Mis estanterías</h2><div class="estanteria">';
+  for(let i=0;i<lista.length;i+=7){
+    const balda=lista.slice(i,i+7);
+    html+='<div class="balda"><div class="lomos">'+balda.map(b=>{
+      const c=colorLomo(b),claro=c==='#e8dfc8';
+      return `<button class="lomo" data-lomo="${b.id}" title="${esc(b.titulo)} — ${esc(b.autor)}" style="background:${c};${claro?'color:#4a3f28':''}"><span class="tit">${esc(b.titulo)}</span><span class="aut">${esc(b.autor)}</span></button>`;
+    }).join('')+(balda.length<4?'<span class="planta">🪴</span>':'')+'</div><div class="tabla"></div></div>';
+  }
+  html+='</div><p class="balda-pie"><b>'+lista.length+' libro'+(lista.length===1?'':'s')+'</b> en la estantería · toca un lomo para ir a su ficha</p>';
+  return html;
 }
 
 function vistaLibros(){
   const lista=ordenar(filtrar(libros));
   $('#main').innerHTML=`
+  ${controlesHTML()}
+  ${statsHTML()}
+  ${estanteriaHTML(lista)}
   <div class="card">
     <h2 style="margin-top:0">Añadir un libro</h2>
     <p class="hint">Haz una foto a la portada y la IA de Gemini saca el título, el autor, el género y una pequeña sinopsis. La foto se envía a Google con tu clave; la clave se guarda solo en este dispositivo.</p>
-    <label class="foto">📷 Foto de la portada<input id="foto-portada" type="file" accept="image/*" capture="environment" hidden></label>
+    <label class="foto"><span class="cam">📷</span><span>Añadir foto de portada<small>Sube la portada de tu libro</small></span><span class="flecha">›</span><input id="foto-portada" type="file" accept="image/*" capture="environment" hidden></label>
     <div id="estado-foto"></div>
     <label class="campo">O dime el título y el autor<input id="manual-titulo" placeholder="Ej.: La sombra del viento, Carlos Ruiz Zafón"></label>
     <button class="grande oro" id="manual-ia">🤖 Buscar sinopsis con IA y añadir</button>
@@ -127,8 +160,6 @@ function vistaLibros(){
     <div id="estado-manual"></div>
   </div>
   ${bloqueRecomendacion()}
-  ${controlesHTML()}
-  <p class="hint">${libros.length} libro${libros.length===1?'':'s'} en tu biblioteca · ${libros.filter(b=>b.leido).length} leído${libros.filter(b=>b.leido).length===1?'':'s'}</p>
   ${listaHTML(lista,false)}`;
   enlazarComunes();enlazarRecomendacion();
   $('#foto-portada').onchange=async e=>{
@@ -284,6 +315,12 @@ function enlazarComunes(){
   const buscar=$('#buscar');
   if(buscar)buscar.oninput=()=>{busqueda=buscar.value;const pos=buscar.selectionStart;render();const n=$('#buscar');n.focus();n.setSelectionRange(pos,pos)};
   document.querySelectorAll('[data-orden]').forEach(b=>b.onclick=()=>{orden=b.dataset.orden;guardar('orden',orden);render()});
+  const btnOrden=$('#btn-orden');
+  if(btnOrden)btnOrden.onclick=()=>{orden=orden==='titulo'?'autor':orden==='autor'?'genero':'titulo';guardar('orden',orden);render()};
+  document.querySelectorAll('[data-lomo]').forEach(b=>b.onclick=()=>{
+    const ficha=document.getElementById('libro-'+b.dataset.lomo);
+    if(ficha)ficha.scrollIntoView({behavior:'smooth',block:'start'});
+  });
   document.querySelectorAll('[data-accion]').forEach(b=>b.onclick=()=>{
     const libro=libros.find(x=>x.id===b.dataset.id);if(!libro)return;
     if(b.dataset.accion==='leido'){libro.leido=true;libro.estado='';if(!libro.fechaLectura)libro.fechaLectura=new Date().toISOString().slice(0,10)}

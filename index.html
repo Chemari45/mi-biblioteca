@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mi biblioteca</title>
-<meta name="theme-color" content="#111318">
+<meta name="theme-color" content="#f7f3e8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="app.css?v=2">
+<link rel="stylesheet" href="app.css?v=3">
 </head>
 <body>
 <header>
   <div class="cab">
-    <h1>📚 Mi biblioteca</h1>
-    <button id="update-btn" class="update">🔄 Actualizar · v2</button>
+    <div><h1>Mi biblioteca</h1><div class="sub">Tu rincón de lectura 📖</div></div>
+    <button id="update-btn" class="update">🔄 Actualizar · v3</button>
   </div>
   <nav class="tabs" aria-label="Secciones">
     <button id="tab-libros" class="tab on">📖 Mis libros</button>
@@ -24,8 +24,8 @@
 </header>
 <main id="main"></main>
 <button id="micro" class="micro" aria-label="Añadir por voz" title="Añadir por voz">🎤</button>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 <script>window.SYNC_CFG={prefix:'miBiblioteca:',file:'mi-biblioteca.json',app:'Mi biblioteca',keys:['libros','orden','recomendacion'],syncedLabel:'tus libros, lecturas, notas y la recomendación semanal',secretLabel:'la clave de Gemini',onApplied:function(){if(window.__biblioRefresh)window.__biblioRefresh()}};</script>
-<script src="sync.js?v=2"></script>
+<script src="sync.js?v=3"></script>
 </body>
 </html>
