@@ -37,19 +37,140 @@ async function fotoAInlineData(file){
   const b64=await new Promise((res,rej)=>{const rd=new FileReader();rd.onload=()=>res(String(rd.result).split(',')[1]);rd.onerror=rej;rd.readAsDataURL(file)});
   return {inlineData:{mimeType:file.type||'image/jpeg',data:b64}};
 }
-async function fotoMiniatura(file){
-  const url=URL.createObjectURL(file);
-  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
-  const escala=Math.min(1,300/img.width);
-  const c=document.createElement('canvas');c.width=Math.round(img.width*escala);c.height=Math.round(img.height*escala);
-  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  URL.revokeObjectURL(url);
-  return c.toDataURL('image/jpeg',0.75);
+/* Portada simulada en color, generada en el propio dispositivo con canvas.
+   Las fotos que sube Chemari son muchas veces e-books en blanco y negro:
+   la foto solo sirve para identificar el libro con Gemini; lo que se guarda
+   es esta portada simulada (300x450, JPEG ligero), nunca la miniatura B/N. */
+const PALETAS_PORTADA=[
+  {fondo:['#26355e','#101a33'],tinta:'#f3e9d2',acento:'#c98a1b'},
+  {fondo:['#7a2e3a','#3d1420'],tinta:'#f7ead9',acento:'#e0b25f'},
+  {fondo:['#1e6b4a','#0d3524'],tinta:'#f2ecd8',acento:'#d9b45b'},
+  {fondo:['#b6542a','#5e2812'],tinta:'#fdf0dd',acento:'#f0c46c'},
+  {fondo:['#1f6f6b','#0c3331'],tinta:'#eef3e4',acento:'#e5b95c'},
+  {fondo:['#5b3a6e','#2a1838'],tinta:'#f4eaf7',acento:'#d8a7c3'},
+  {fondo:['#8c2b2b','#431212'],tinta:'#f8ecdc',acento:'#e8c476'},
+  {fondo:['#24507a','#0f2740'],tinta:'#eaf1f8',acento:'#e0a458'},
+  {fondo:['#33402e','#171f14'],tinta:'#f0ecd9',acento:'#c9a44a'},
+  {fondo:['#6b4a1f','#33220c'],tinta:'#f9efdb',acento:'#e6c87a'}
+];
+function paletaPortada(genero,hash){
+  const g=String(genero||'').toLowerCase();
+  if(/negra|thriller|misterio|polic|crimen|suspense/.test(g))return{fondo:['#232323','#0c0c0e'],tinta:'#f2ead8',acento:'#b3312c',motivo:'luna'};
+  if(/terror|horror|g[óo]tic/.test(g))return{fondo:['#1c2b22','#070d09'],tinta:'#e8ecd9',acento:'#8fae6b',motivo:'luna'};
+  if(/ciencia ficci|fantas|distop/.test(g))return{fondo:['#2a2a72','#0d0d33'],tinta:'#e9ecff',acento:'#7fd1e8',motivo:'estrellas'};
+  if(/hist[óo]ric|biograf|memoria/.test(g))return{fondo:['#6e3b2a','#38200f'],tinta:'#f8ecd7',acento:'#d9b45b',motivo:'columnas'};
+  if(/romance|rom[áa]ntic|amor/.test(g))return{fondo:['#a34a5e','#57202f'],tinta:'#fdeef0',acento:'#f2c4ce',motivo:'corazon'};
+  if(/poes|poema/.test(g))return{fondo:['#7a6aa8','#3c3160'],tinta:'#f5f0ff',acento:'#e8d28a',motivo:'hoja'};
+  if(/ensayo|filosof|ciencia|divulgaci|psicolog|historia/.test(g))return{fondo:['#1f5f5b','#0d2f2d'],tinta:'#eef3e4',acento:'#e5b95c',motivo:'circulos'};
+  if(/aventura|viaje|oeste|mar/.test(g))return{fondo:['#b6542a','#274b63'],tinta:'#fdf0dd',acento:'#f0c46c',motivo:'olas'};
+  if(/infantil|juvenil/.test(g))return{fondo:['#2a7ab6','#173f63'],tinta:'#ffffff',acento:'#ffd166',motivo:'estrellas'};
+  const p=PALETAS_PORTADA[hash%PALETAS_PORTADA.length];
+  return{...p,motivo:['luna','estrellas','olas','columnas','circulos','hoja'][hash%6]};
+}
+function hashTexto(t){let h=0;const s=String(t||'');for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h}
+function dibujarMotivo(x,motivo,cx,cy,color,hash,fondo){
+  x.save();x.strokeStyle=color;x.fillStyle=color;x.lineWidth=2.4;x.globalAlpha=.92;
+  if(motivo==='luna'){
+    x.beginPath();x.arc(cx,cy,34,0,Math.PI*2);x.fill();
+    x.fillStyle=fondo||'#222';
+    x.beginPath();x.arc(cx+16,cy-10,30,0,Math.PI*2);x.fill();
+    x.fillStyle=color;
+    for(let i=0;i<7;i++){const px=cx-58+((hash>>(i*3))%116),py=cy-46+((hash>>(i*2+1))%34);x.beginPath();x.arc(px,py,1.8,0,Math.PI*2);x.fill()}
+  }else if(motivo==='estrellas'){
+    for(let i=0;i<26;i++){const px=cx-72+((hash>>(i%12))*7+i*37)%144,py=cy-44+((hash>>(i%9))*5+i*23)%88,r=i%5===0?2.6:1.5;x.beginPath();x.arc(px,py,r,0,Math.PI*2);x.fill()}
+    x.beginPath();x.arc(cx,cy+16,17,0,Math.PI*2);x.stroke();
+    x.beginPath();x.ellipse(cx,cy+16,34,10,-.35,0,Math.PI*2);x.stroke();
+  }else if(motivo==='olas'){
+    for(let f=0;f<4;f++){x.beginPath();for(let px=-72;px<=72;px+=4){const py=cy-24+f*17+Math.sin((px+f*22)/17)*6;px===-72?x.moveTo(cx+px,py):x.lineTo(cx+px,py)}x.stroke()}
+    x.beginPath();x.arc(cx+38,cy-46,13,0,Math.PI*2);x.fill();
+  }else if(motivo==='columnas'){
+    x.beginPath();x.moveTo(cx-58,cy-38);x.lineTo(cx,cy-58);x.lineTo(cx+58,cy-38);x.closePath();x.stroke();
+    [-44,-22,0,22,44].forEach(dx=>{x.beginPath();x.moveTo(cx+dx,cy-30);x.lineTo(cx+dx,cy+34);x.stroke()});
+    x.beginPath();x.moveTo(cx-58,cy+42);x.lineTo(cx+58,cy+42);x.stroke();
+  }else if(motivo==='corazon'){
+    x.beginPath();x.moveTo(cx,cy+38);x.bezierCurveTo(cx-58,cy+2,cx-42,cy-44,cx-16,cy-44);x.bezierCurveTo(cx-4,cy-44,cx,cy-32,cx,cy-24);x.bezierCurveTo(cx,cy-32,cx+4,cy-44,cx+16,cy-44);x.bezierCurveTo(cx+42,cy-44,cx+58,cy+2,cx,cy+38);x.stroke();
+  }else if(motivo==='hoja'){
+    x.beginPath();x.moveTo(cx,cy+44);x.bezierCurveTo(cx-46,cy+10,cx-40,cy-40,cx+34,cy-48);x.bezierCurveTo(cx+42,cy+8,cx+22,cy+40,cx,cy+44);x.stroke();
+    x.beginPath();x.moveTo(cx,cy+44);x.quadraticCurveTo(cx+8,cy,cx+30,cy-42);x.stroke();
+  }else{
+    [42,30,18].forEach(r=>{x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.stroke()});
+    x.beginPath();x.arc(cx,cy,5,0,Math.PI*2);x.fill();
+  }
+  x.restore();
+}
+function partirLineas(x,texto,anchoMax){
+  const palabras=String(texto||'').trim().split(/\s+/).filter(Boolean);
+  const lineas=[];let linea='';
+  for(const p of palabras){
+    const prueba=linea?linea+' '+p:p;
+    if(x.measureText(prueba).width<=anchoMax||!linea)linea=prueba;
+    else{lineas.push(linea);linea=p}
+  }
+  if(linea)lineas.push(linea);
+  return lineas;
+}
+function portadaSimulada(d){
+  const titulo=String(d.titulo||'Sin título').trim()||'Sin título';
+  const autor=String(d.autor||'Autor desconocido').trim()||'Autor desconocido';
+  const genero=String(d.genero||'Sin clasificar').trim()||'Sin clasificar';
+  const semilla=Number(d.semillaPortada)||0;
+  const hash=hashTexto(titulo+'|'+autor)+semilla*7919;
+  const pal=paletaPortada(genero,hash);
+  const c=document.createElement('canvas');c.width=300;c.height=450;
+  const x=c.getContext('2d');
+  const grad=x.createLinearGradient(0,0,300,450);
+  grad.addColorStop(0,pal.fondo[0]);grad.addColorStop(1,pal.fondo[1]);
+  x.fillStyle=grad;x.fillRect(0,0,300,450);
+  // textura sobria: diagonales muy tenues
+  x.save();x.globalAlpha=.05;x.strokeStyle=pal.tinta;x.lineWidth=1;
+  for(let i=-450;i<300;i+=18){x.beginPath();x.moveTo(i,450);x.lineTo(i+450,0);x.stroke()}
+  x.restore();
+  // lomo y sombra de libro a la izquierda
+  const lomo=x.createLinearGradient(0,0,22,0);
+  lomo.addColorStop(0,'rgba(0,0,0,.55)');lomo.addColorStop(.55,'rgba(0,0,0,.18)');lomo.addColorStop(.8,'rgba(255,255,255,.20)');lomo.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=lomo;x.fillRect(0,0,22,450);
+  x.fillStyle='rgba(0,0,0,.35)';x.fillRect(0,0,3,450);
+  // marco
+  x.strokeStyle=pal.acento;x.lineWidth=1.6;x.globalAlpha=.9;x.strokeRect(34,24,242,402);
+  x.globalAlpha=.45;x.lineWidth=.8;x.strokeRect(40,30,230,390);x.globalAlpha=1;
+  x.textAlign='center';x.textBaseline='middle';
+  // género arriba
+  x.fillStyle=pal.acento;
+  x.font='600 13px Georgia,"Times New Roman",serif';
+  try{x.letterSpacing='3px'}catch(e){}
+  x.fillText(genero.toUpperCase(),157,58);
+  try{x.letterSpacing='0px'}catch(e){}
+  x.fillRect(117,76,80,1.6);
+  dibujarMotivo(x,pal.motivo,157,142,pal.acento,hash,pal.fondo[0]);
+  // título, con tamaño que se ajusta para que quepa
+  let tam=34,lineas=[];
+  while(tam>17){
+    x.font='700 '+tam+'px Georgia,"Times New Roman",serif';
+    lineas=partirLineas(x,titulo,212);
+    if(lineas.length<=4&&lineas.every(l=>x.measureText(l).width<=212))break;
+    tam-=2;
+  }
+  x.fillStyle=pal.tinta;
+  const altoLinea=tam*1.18;
+  let y=238-(lineas.length-1)*altoLinea/2;
+  for(const l of lineas){x.fillText(l,157,y);y+=altoLinea}
+  // filete y autor
+  x.fillStyle=pal.acento;x.fillRect(132,332,50,2);
+  let tamAutor=17;
+  x.font='600 '+tamAutor+'px Georgia,"Times New Roman",serif';
+  while(x.measureText(autor.toUpperCase()).width>212&&tamAutor>10){tamAutor--;x.font='600 '+tamAutor+'px Georgia,"Times New Roman",serif'}
+  try{x.letterSpacing='1.5px'}catch(e){}
+  x.fillStyle=pal.tinta;x.fillText(autor.toUpperCase(),157,360);
+  try{x.letterSpacing='0px'}catch(e){}
+  x.globalAlpha=.75;x.font='10px Georgia,"Times New Roman",serif';x.fillStyle=pal.acento;
+  x.fillText('· MI BIBLIOTECA ·',157,404);x.globalAlpha=1;
+  return c.toDataURL('image/jpeg',0.8);
 }
 
 function nuevoLibro(d){
   return {id:'l'+Date.now()+Math.floor(Math.random()*9999),titulo:d.titulo||'Sin título',autor:d.autor||'Autor desconocido',
-    genero:d.genero||'Sin clasificar',sinopsis:d.sinopsis||'',portada:d.portada||'',
+    genero:d.genero||'Sin clasificar',sinopsis:d.sinopsis||'',semillaPortada:Number(d.semillaPortada)||0,
+    portada:d.portada||portadaSimulada(d),
     leido:false,estado:d.estado||'',fechaLectura:'',nota:0,comentario:'',anadido:new Date().toISOString().slice(0,10)};
 }
 
@@ -83,6 +204,7 @@ function tarjetaLibro(b,enLecturas){
         ${b.leido?`<button data-accion="noleido" data-id="${b.id}">↩ Marcar como no leído</button>`
                  :`<button class="leido" data-accion="leido" data-id="${b.id}">✅ Marcar como leído</button>
                    ${b.estado==='leyendo'?`<button data-accion="dejar" data-id="${b.id}">⏸ Dejar de leerlo</button>`:`<button data-accion="leyendo" data-id="${b.id}">📖 Estoy leyéndolo</button>`}`}
+        <button data-accion="portada" data-id="${b.id}">🎨 Rehacer portada simulada</button>
         <button data-accion="editar" data-id="${b.id}">✏️ Editar</button>
         <button data-accion="borrar" data-id="${b.id}">🗑️ Borrar</button>
       </div>
@@ -151,28 +273,34 @@ function vistaLibros(){
   ${estanteriaHTML(lista)}
   <div class="card">
     <h2 style="margin-top:0">Añadir un libro</h2>
-    <p class="hint">Haz una foto a la portada y la IA de Gemini saca el título, el autor, el género y una pequeña sinopsis. La foto se envía a Google con tu clave; la clave se guarda solo en este dispositivo.</p>
-    <label class="foto"><span class="cam">📷</span><span>Añadir foto de portada<small>Sube la portada de tu libro</small></span><span class="flecha">›</span><input id="foto-portada" type="file" accept="image/*" capture="environment" hidden></label>
+    <p class="hint">Dos vías, como prefieras: por foto o por nombre. Con la foto, la IA de Gemini saca el título, el autor, el género y una pequeña sinopsis, y la app te crea una <b>portada simulada en color</b> (vale igual para libros reales que para pantallazos de e-books en blanco y negro). La foto se envía a Google con tu clave; la clave se guarda solo en este dispositivo.</p>
+    <h3 class="via">📸 Añadir por foto</h3>
+    <label class="foto"><span class="cam">📷</span><span>Foto del libro real<small>Haz la foto con la cámara</small></span><span class="flecha">›</span><input id="foto-portada" type="file" accept="image/*" capture="environment" hidden></label>
+    <label class="foto galeria"><span class="cam">🖼️</span><span>Subir pantallazo o foto de la galería<small>Para e-books y epub, también en blanco y negro</small></span><span class="flecha">›</span><input id="foto-galeria" type="file" accept="image/*" hidden></label>
     <div id="estado-foto"></div>
-    <label class="campo">O dime el título y el autor<input id="manual-titulo" placeholder="Ej.: La sombra del viento, Carlos Ruiz Zafón"></label>
+    <h3 class="via">✍️ Añadir por nombre</h3>
+    <label class="campo">Escribe el título y el autor<input id="manual-titulo" placeholder="Ej.: La sombra del viento, Carlos Ruiz Zafón"></label>
     <button class="grande oro" id="manual-ia">🤖 Buscar sinopsis con IA y añadir</button>
     <button class="grande" id="manual-sin-ia">Añadir a mano, sin IA</button>
+    <p class="hint">También por nombre se crea la portada simulada en color, automática.</p>
     <div id="estado-manual"></div>
   </div>
   ${bloqueRecomendacion()}
   ${listaHTML(lista,false)}`;
   enlazarComunes();enlazarRecomendacion();
-  $('#foto-portada').onchange=async e=>{
+  const alElegirFoto=async e=>{
     const f=e.target.files[0];if(!f)return;
     const estado=$('#estado-foto');estado.innerHTML='<div class="resultado info">🤖 Leyendo la portada…</div>';
     try{
-      const [mini,inline]=await Promise.all([fotoMiniatura(f),fotoAInlineData(f)]);
-      const respuesta=await gemini('Esta es la portada de un libro. Identifica el libro y '+PROMPT_LIBRO,inline);
-      const d=extraerJSON(respuesta);d.portada=mini;
+      const inline=await fotoAInlineData(f);
+      const respuesta=await gemini('Esta es la portada de un libro, puede ser un libro real o un e-book en blanco y negro. Identifica el libro y '+PROMPT_LIBRO,inline);
+      const d=extraerJSON(respuesta);d.portada=portadaSimulada(d);
       libros.push(nuevoLibro(d));guardarLibros();vistaLibros();
       alert('✅ Añadido: «'+d.titulo+'» de '+d.autor);
     }catch(err){estado.innerHTML='<div class="resultado mal">'+esc(err.message)+'</div>'}
   };
+  $('#foto-portada').onchange=alElegirFoto;
+  $('#foto-galeria').onchange=alElegirFoto;
   $('#manual-ia').onclick=async()=>{
     const texto=$('#manual-titulo').value.trim();
     const estado=$('#estado-manual');
@@ -331,12 +459,17 @@ function enlazarComunes(){
       if(!confirm('¿Borrar «'+libro.titulo+'» de tu biblioteca? Se borra también de Mis lecturas.'))return;
       libros=libros.filter(x=>x.id!==libro.id);
     }
+    if(b.dataset.accion==='portada'){
+      libro.semillaPortada=(Number(libro.semillaPortada)||0)+1;
+      libro.portada=portadaSimulada(libro);
+    }
     if(b.dataset.accion==='editar'){
       const titulo=prompt('Título',libro.titulo);if(titulo===null)return;
       const autor=prompt('Autor',libro.autor);if(autor===null)return;
       const genero=prompt('Género',libro.genero);if(genero===null)return;
       const sinopsis=prompt('Sinopsis',libro.sinopsis);if(sinopsis===null)return;
       Object.assign(libro,{titulo:titulo.trim()||libro.titulo,autor:autor.trim()||libro.autor,genero:genero.trim()||libro.genero,sinopsis:sinopsis.trim()});
+      libro.portada=portadaSimulada(libro);
     }
     guardarLibros();render();
   });

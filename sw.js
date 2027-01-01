@@ -1,5 +1,5 @@
-const CACHE = 'mi-biblioteca-v3';
-const ASSETS = ['./', 'index.html', 'app.css?v=3', 'app.js?v=3', 'sync.js?v=3', 'manifest.webmanifest', 'icon.svg'];
+const CACHE = 'mi-biblioteca-v4';
+const ASSETS = ['./', 'index.html', 'app.css?v=4', 'app.js?v=4', 'sync.js?v=4', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
