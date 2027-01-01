@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi biblioteca</title>
+<meta name="theme-color" content="#111318">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+<header>
+  <div class="cab">
+    <h1>📚 Mi biblioteca</h1>
+    <button id="update-btn" class="update">🔄 Actualizar · v1</button>
+  </div>
+  <nav class="tabs" aria-label="Secciones">
+    <button id="tab-libros" class="tab on">📖 Mis libros</button>
+    <button id="tab-leyendo" class="tab">📚 Estoy leyendo</button>
+    <button id="tab-lecturas" class="tab">✅ Mis lecturas</button>
+    <button id="tab-ajustes" class="tab">⚙️ Ajustes</button>
+  </nav>
+</header>
+<main id="main"></main>
+<button id="micro" class="micro" aria-label="Añadir por voz" title="Añadir por voz">🎤</button>
+<script src="app.js?v=1"></script>
+</body>
+</html>
